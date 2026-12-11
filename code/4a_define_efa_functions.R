@@ -7,8 +7,7 @@ make_dir <- function(path) {
   dir.create(path, recursive = TRUE, showWarnings = FALSE)
 }
 
-# Short labels used only in output folder/file names. These keep generated paths
-# short enough for collaborators to clone the repository across operating systems.
+# Short labels used only in output folder/file names.
 short_item_name <- function(item) {
   item_map <- c(
     mdib_neg_int_remember_1b = "1b",
@@ -24,8 +23,6 @@ short_item_name <- function(item) {
 }
 
 # Export lavaan EFA summaries, detailed output, loadings, and the fitted object.
-# The loadings file is printed output rather than a strictly rectangular CSV,
-# because lavaan::efa stores loadings in an object that is most readable in print form.
 export_efa_res <- function(fit, path, filename_stem) {
   make_dir(path)
 
@@ -45,8 +42,6 @@ export_efa_res <- function(fit, path, filename_stem) {
 }
 
 # Export ordinal item distributions as counts and percentages.
-# These tables document response-category sparsity and provide support for
-# treating the MDIB items as ordered categorical indicators.
 export_item_distributions <- function(df, path, filename_stem) {
   make_dir(path)
 
@@ -102,9 +97,8 @@ plot_item_hists <- function(df, path, filename_stem, n_per_page = 6) {
 }
 
 # Convert MDIB items to ordered factors for categorical analyses.
-# Unobserved response categories are not artificially added. Because Script 2
-# (2_clean_data_compute_item_missingness.R) restricts the EFA sample to complete 
-# baseline MDIB data, this function should receive item data with no missing responses.
+# A prior script (clean_data_compute_item_missingness.R) restricts the EFA sample to complete 
+# baseline MDIB data, so this function should receive item data with no missing responses.
 make_ordered_mdib <- function(df) {
   stopifnot(all(range(df, na.rm = TRUE) == c(0, 4)))
   stopifnot(sum(is.na(df)) == 0)
@@ -120,20 +114,6 @@ make_ordered_mdib <- function(df) {
 }
 
 # Run parallel analysis based on principal components and polychoric correlations.
-# Important: psych::fa.parallel prints ncomp, but for this project we do not base
-# the decision on the printed ncomp value. Instead, following prior guidance for
-# the HD analyses, we explicitly count how many observed principal-component
-# eigenvalues exceed the mean of the eigenvalues across many datasets (based on
-# either simulated random data or resampling from our sample's data).
-#
-# Expected warnings:
-# - "In polychoric(x, correct = correct): The items do not have an equal number 
-#   of response alternatives, global set to FALSE."
-#   - Can occur because severely skewed items have sparse or unobserved response categories.
-# - "In cor.smooth(mat): Matrix was not positive definite, smoothing was done"
-#   - Can occur for the 36-item polychoric matrix, likely because the number of 
-#     items is large relative to the usable sample size and several response 
-#     categories are sparse.
 run_pa_poly <- function(df, path, filename_stem, fm = "minres", n_iter = 100) {
   make_dir(path)
 
