@@ -216,19 +216,19 @@ save(
 )
 
 # ---------------------------------------------------------------------------- #
-# Step 7: item-removal sequence
+# Step 7: Item-removal sequence
 # ---------------------------------------------------------------------------- #
+
 # The sequence starts with the two most consistently problematic items:
 # - mdib_neg_ext_server_2a: external item that repeatedly loaded with internal items.
 # - mdib_neg_int_remember_1b: nonsalient loading and very low communality.
 
-#
 # Step 2 of this sequence gives the balanced 10-item candidate:
-# remove mdib_neg_ext_server_2a, and mdib_neg_int_remember_1b retain
+# - Remove mdib_neg_ext_server_2a and mdib_neg_int_remember_1b; retain
 # mdib_neg_int_email_6b.
-#
+
 # Step 3 gives the stricter 9-item candidate:
-# also remove mdib_neg_int_email_6b.
+# - Also remove mdib_neg_int_email_6b.
 
 removal_sequences <- list(
   focused = c(
@@ -249,29 +249,27 @@ for (sequence_name in names(removal_sequences)) {
   )
 }
 
-
 # ---------------------------------------------------------------------------- #
 # Step 8: Sensitivity analysis about choosing item-removal sequences for negative items 
 # ---------------------------------------------------------------------------- #
 
 # These sequences are not exhaustive. They are chosen to reflect decision rules
 # that can be described in the paper:
-#
+
 # Sequence A: Start with the item that did not load saliently on either factor
 # (mdib_neg_int_remember_1b), then remove the internal item with a moderate cross-
 # loading (mdib_neg_int_email_6b) and the external item with a theory-inconsistent
 # loading (mdib_neg_ext_server_2a)
-#
+
 # Sequence B: Start with the external item that loaded with the internal factor
 # (mdib_neg_ext_server_2a), then remove the internal item with a moderate cross-
 # loading (mdib_neg_int_email_6b), and then remove the nonsalient item if still 
 # needed (mdib_neg_int_remember_1b)
-#
+
 # Sequence C: Start with the internal item with a moderate cross-loading 
 # (mdib_neg_int_email_6b), then remove the external item that loaded with the 
 # internal factor (mdib_neg_ext_server_2a), and then remove the nonsalient item 
 # if still needed (mdib_neg_int_remember_1b)
-#
 
 removal_sequences <- list(
   ns_int_ext = c(
