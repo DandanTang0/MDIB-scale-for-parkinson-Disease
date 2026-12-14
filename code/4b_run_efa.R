@@ -58,10 +58,8 @@ mdib_bl <- mdib_bl[
 stopifnot(ncol(mdib_bl) == 36)
 stopifnot(all(names(mdib_bl) == mdib_item_map$items_rename))
 
-# Confirm that the imported baseline MDIB item data are complete.
-
-# Confirm the expected EFA analysis sample size for the current cleaned PD data
-# export.
+# Confirm the expected EFA analysis sample size, that all values are in the
+# expected range, and that the imported baseline MDIB item data are complete.
 expected_efa_n <- 82
 
 stopifnot(nrow(mdib_bl) == length(unique(mdib_pd_dat$record_id)))
