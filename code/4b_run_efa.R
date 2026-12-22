@@ -216,107 +216,66 @@ save(
 )
 
 # ---------------------------------------------------------------------------- #
-# Step 7: Item-removal sequence
+# Step 7: Original item-removal sequence ----
 # ---------------------------------------------------------------------------- #
 
-# The sequence starts with the two most consistently problematic items:
-# - mdib_neg_ext_server_2a: external item that repeatedly loaded with internal items.
-# - mdib_neg_int_remember_1b: nonsalient loading and very low communality.
+# The sequence starts with the two most problematic items:
+# - mdib_neg_ext_server_2a: external item that loaded with internal items.
+# - mdib_neg_int_remember_1b: item that did not load saliently on either factor.
+#
+# Step 2 gives the 10-item scoring solution, retaining mdib_neg_int_email_6b.
+# Step 3 examines whether also removing 6b, which had a moderate cross-loading
+# in the geomin rotation, improves the solution.
 
-# Step 2 of this sequence gives the balanced 10-item candidate:
-# - Remove mdib_neg_ext_server_2a and mdib_neg_int_remember_1b; retain
-# mdib_neg_int_email_6b.
-
-# Step 3 gives the stricter 9-item candidate:
-# - Also remove mdib_neg_int_email_6b.
-
-removal_sequences <- list(
-  focused = c(
-    "mdib_neg_ext_server_2a",
-    "mdib_neg_int_remember_1b",
-    "mdib_neg_int_email_6b"
-  )
+original_order <- c(
+  "mdib_neg_ext_server_2a",
+  "mdib_neg_int_remember_1b",
+  "mdib_neg_int_email_6b"
 )
 
-removal_path <- file.path(efa_path, "orginal_EFA")
-
-for (sequence_name in names(removal_sequences)) {
-  run_removal_sequence(
-    df = mdib_bl_neg_12,
-    sequence_name = sequence_name,
-    removal_order = removal_sequences[[sequence_name]],
-    base_path = removal_path
-  )
-}
+run_removal_sequence(
+  df = mdib_bl_neg_12,
+  sequence_name = "original",
+  removal_order = original_order,
+  base_path = efa_path
+)
 
 # ---------------------------------------------------------------------------- #
-# Step 8: Sensitivity analysis about choosing item-removal sequences for negative items 
+# Step 8: Sensitivity analyses of all remaining item-removal sequences ----
 # ---------------------------------------------------------------------------- #
 
-# These sequences are not exhaustive. They are chosen to reflect decision rules
-# that can be described in the paper:
-
-# Sequence A: Start with the item that did not load saliently on either factor
-# (mdib_neg_int_remember_1b), then remove the internal item with a moderate cross-
-# loading (mdib_neg_int_email_6b) and the external item with a theory-inconsistent
-# loading (mdib_neg_ext_server_2a)
-
-# Sequence B: Start with the external item that loaded with the internal factor
-# (mdib_neg_ext_server_2a), then remove the internal item with a moderate cross-
-# loading (mdib_neg_int_email_6b), and then remove the nonsalient item if still 
-# needed (mdib_neg_int_remember_1b)
-
-# Sequence C: Start with the internal item with a moderate cross-loading 
-# (mdib_neg_int_email_6b), then remove the external item that loaded with the 
-# internal factor (mdib_neg_ext_server_2a), and then remove the nonsalient item 
-# if still needed (mdib_neg_int_remember_1b)
+# Evaluate all five remaining possible removal sequences for the three items
+# considered in the original analysis. Names indicate the order of removal.
 
 removal_sequences <- list(
-  ns_int_ext = c(
+  "1b_6b_2a" = c(
     "mdib_neg_int_remember_1b",
     "mdib_neg_int_email_6b",
     "mdib_neg_ext_server_2a"
   ),
-  ext_first = c(
+  "2a_6b_1b" = c(
     "mdib_neg_ext_server_2a",
     "mdib_neg_int_email_6b",
     "mdib_neg_int_remember_1b"
   ),
-  int_first = c(
+  "6b_2a_1b" = c(
     "mdib_neg_int_email_6b",
     "mdib_neg_ext_server_2a",
     "mdib_neg_int_remember_1b"
+  ),
+  "1b_2a_6b" = c(
+    "mdib_neg_int_remember_1b",
+    "mdib_neg_ext_server_2a",
+    "mdib_neg_int_email_6b"
+  ),
+  "6b_1b_2a" = c(
+    "mdib_neg_int_email_6b",
+    "mdib_neg_int_remember_1b",
+    "mdib_neg_ext_server_2a"
   )
 )
 
 removal_path <- file.path(efa_path, "rm_seq")
-
-for (sequence_name in names(removal_sequences)) {
-  run_removal_sequence(
-    df = mdib_bl_neg_12,
-    sequence_name = sequence_name,
-    removal_order = removal_sequences[[sequence_name]],
-    base_path = removal_path
-  )
-}
-
-# ---------------------------------------------------------------------------- #
-# Step 9: Sensitivity analysis for additional sequence 
-# ---------------------------------------------------------------------------- #
-
-# Sequence D: Start with the item that did not load saliently on either factor,
-# then remove the external item with a theory-inconsistent loading and the internal 
-# item with a mild cross-loading.
-
-removal_sequences <- list(
-  focused = c(
-    "mdib_neg_int_remember_1b",
-    "mdib_neg_ext_server_2a",
-    "mdib_neg_int_email_6b"
-  )
-)
-
-removal_path <- file.path(efa_path, "rm_Seq_D")
 
 for (sequence_name in names(removal_sequences)) {
   run_removal_sequence(
