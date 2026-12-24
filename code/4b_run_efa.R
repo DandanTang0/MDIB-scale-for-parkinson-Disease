@@ -97,6 +97,9 @@ plot_item_hists(
 # - mdib_ben_int_remember_1c: no responses of 0
 # - mdib_neg_ext_server_2a: no responses of 4
 
+# Responses were ordinal (0–4), and several negative items were strongly
+# skewed toward the lowest categories. We therefore used polychoric
+# correlations for parallel analysis and WLSMV estimation for the EFAs.
 # ---------------------------------------------------------------------------- #
 # Step 2: Parallel analysis for all 36 MDIB items ----
 # ---------------------------------------------------------------------------- #
@@ -140,9 +143,20 @@ fits_all_36 <- run_wlsmv_efas(
   filename_stem = "all36"
 )
 
+# The 36-rating analyses broadly separated negative and benign ratings,
+# but the distinction between internal and external threats among the
+# negative ratings varied across solutions. Because negative interpretation
+# bias was our primary focus, we examined that distinction in the 12
+# negative ratings.
+
 # ---------------------------------------------------------------------------- #
 # Step 4: Restrict to the 12 theorized negative bias items ----
 # ---------------------------------------------------------------------------- #
+# The 36-rating analyses broadly separated negative and benign ratings,
+# but the distinction between internal and external threats among the
+# negative ratings varied across solutions. Because negative interpretation
+# bias was our primary focus, we examined that distinction in the 12
+# negative ratings.
 
 mdib_bl_neg_12 <- mdib_bl[, grepl("^mdib_neg", names(mdib_bl)), drop = FALSE]
 
@@ -218,6 +232,11 @@ save(
 # ---------------------------------------------------------------------------- #
 # Step 7: Original item-removal sequence ----
 # ---------------------------------------------------------------------------- #
+# Principal-component parallel analysis suggested one component. Under
+# the preregistered ±1 rule, we examined both one- and two-factor solutions.
+# In the primary oblimin analysis, the two-factor solution had a higher CFI
+# and lower RMSEA and showed a more interpretable internal/external pattern.
+# Overall fit was still suboptimal, but that pattern guided the item review.
 
 # The sequence starts with the two most problematic items:
 # - mdib_neg_ext_server_2a: external item that loaded with internal items.
@@ -285,3 +304,11 @@ for (sequence_name in names(removal_sequences)) {
     base_path = removal_path
   )
 }
+
+# For scoring, we retained the 10 items left after removing 2a and then 1b:
+# six external-threat items and four internal-threat items. In that solution,
+# 6b loaded primarily on the intended internal factor. Its external loading
+# exceeded .30 only under geomin (.308). Removing 6b slightly increased CFI,
+# increased RMSEA, made the chi-square test significant again, and left
+# only three internal items. We therefore retained 6b for scoring.
+# The alternative removal sequences further supported this decision.
