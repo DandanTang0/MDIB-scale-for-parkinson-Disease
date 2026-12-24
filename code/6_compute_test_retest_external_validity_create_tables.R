@@ -8,8 +8,8 @@
 # Notes ----
 # ---------------------------------------------------------------------------- #
 
-# Before running script, restart R (CTRL+SHIFT+F10 on Windows) and set working 
-# directory to parent folder
+# Before running this script, restart R and set the working directory to the
+# project root. Run Script 2 to generate the cleaned PD data and 10-item scores.
 
 # ---------------------------------------------------------------------------- #
 # Check correct R version and load packages ----
@@ -17,7 +17,7 @@
 
 # Load custom functions
 
-source("~/code/1a_define_functions.R")
+source("./code/1a_define_functions.R")
 
 # Check correct R version, load groundhog package, and specify groundhog_day
 
@@ -25,13 +25,13 @@ groundhog_day <- version_control()
 
 # Load packages
 
-pkgs <- c("cocor", "rockchalk", "r2glmm", "flextable", "officer", "ftExtra")
+pkgs <- c("cocor", "rockchalk", "flextable", "officer", "ftExtra")
 groundhog.library(pkgs, groundhog_day)
 
 # Set "flextable" package defaults and load "officer" package properties
 
-source("~/code/1b_set_flextable_defaults.R")
-source("~/code/1c_set_officer_properties.R")
+source("./code/1b_set_flextable_defaults.R")
+source("./code/1c_set_officer_properties.R")
 
 # Set seed
 
@@ -56,7 +56,7 @@ cor_test_one_to_many <- function(dat, x_var, y_vars, metric) {
   for (i in 1:length(y_vars)) {
     cor_test <- cor.test(dat[, x_var],
                          dat[, y_vars[i]],
-                         type = "pearson")
+                         method = "pearson")
     
     r[i]     <- round(cor_test$estimate, 2)
     t[i]     <- round(cor_test$statistic, 2)
@@ -98,38 +98,17 @@ cor_test_one_to_many <- function(dat, x_var, y_vars, metric) {
   return(res)
 }
 
-# TODO (remove function if not ultimately used): Define function to compute 
-# semipartial R-squared estimates and convert to semipartial r
-
-compute_sp_r <- function(model) {
-  sp_rsq <- r2beta(model, partial = TRUE, method = "lm")
-  sp_rsq <- sp_rsq[sp_rsq$Effect != "Model", ]
-  
-  sp_r_df <- data.frame(effect          = sp_rsq$Effect,
-                        sp_rsq          = sp_rsq$Rsq,
-                        sp_rsq_lower.CL = sp_rsq$lower.CL,
-                        sp_rsq_upper.CL = sp_rsq$upper.CL,
-                        sp_r            = sqrt(sp_rsq$Rsq),
-                        sp_r_lower.CL   = sqrt(sp_rsq$lower.CL),
-                        sp_r_upper.CL   = sqrt(sp_rsq$upper.CL))
-  
-  # Maintain predictor order from model (don't reorder in descending R-squared)
-  
-  sp_r_df <- sp_r_df[match(sp_r_df$effect, attr(model$terms, "term.labels")), ]
-  
-  sp_r_df <- rbind(c("(Intercept)", rep(NA, length(sp_r_df) - 1)),
-                   sp_r_df)
-  
-  return(sp_r_df)
-}
-
-
-
-
-
-# Define function to run hierarchical multiple regression
+# Define function to run hierarchical multiple regression.
+# Enter the BBSIQ score first and then the corresponding MDIB score
+# to assess the incremental validity of the MDIB.
 
 run_hmr <- function(dat, outcome, bbsiq_scale, mdib_scale) {
+  # Fit all nested models using the same complete cases for this analysis.
+  model_vars <- c(outcome, bbsiq_scale, mdib_scale)
+  stopifnot(all(model_vars %in% names(dat)))
+  dat <- dat[complete.cases(dat[, model_vars, drop = FALSE]), , drop = FALSE]
+  stopifnot(nrow(dat) >= 4)
+
   fml_step0 <- as.formula(paste(outcome, "~", 1))
   fml_step1 <- as.formula(paste(outcome, "~", bbsiq_scale))
   fml_step2 <- as.formula(paste(outcome, "~", bbsiq_scale, "+", mdib_scale))
@@ -141,7 +120,10 @@ run_hmr <- function(dat, outcome, bbsiq_scale, mdib_scale) {
   lm_step0 <- do.call("lm", list(fml_step0, data = quote(dat)))
   lm_step1 <- do.call("lm", list(fml_step1, data = quote(dat)))
   lm_step2 <- do.call("lm", list(fml_step2, data = quote(dat)))
-  
+
+  stopifnot(nobs(lm_step0) == nobs(lm_step1),
+            nobs(lm_step1) == nobs(lm_step2))
+
   lm_step1_mc <- meanCenter(lm_step1, centerOnlyInteractors = FALSE)
   lm_step2_mc <- meanCenter(lm_step2, centerOnlyInteractors = FALSE)
   
@@ -155,7 +137,8 @@ run_hmr <- function(dat, outcome, bbsiq_scale, mdib_scale) {
   
   # Compute zero-order r between BBSIQ score and outcome (at Step 1)
   
-  bbsiq_scale_r_lm_step1 <- sqrt(summary_lm_step1_mc$r.squared)
+  bbsiq_scale_r_lm_step1 <- sign(coef(lm_step1_mc)[2]) *
+    sqrt(summary_lm_step1_mc$r.squared)
   
   # Compute semipartial r between MDIB score and outcome (at Step 2)
   
@@ -163,32 +146,8 @@ run_hmr <- function(dat, outcome, bbsiq_scale, mdib_scale) {
   ss_diff  <- anova_diff$`Sum of Sq`[2]
   
   mdib_scale_sp_rsq_lm_step2 <- ss_diff/ss_total
-  mdib_scale_sp_r_lm_step2   <- sqrt(mdib_scale_sp_rsq_lm_step2)
-  
-  # TODO: Compute semipartial r between BBSIQ score and outcome (at Step 2) given 
-  # evidence of mutual suppression (e.g., for incremental predictive validity analysis
-  # involving MDIB negative internal bias and NeuroQoL Anxiety). Do this by computing
-  # the square root of the R-squared change from Model 1 to Model 2 when Model 1 has
-  # only MDIB as a predictor and Model 2 has both MDIB and BBSIQ as predictors (see
-  # "2023.11.13 Suppression Notes.docx" for reference).
-  
-  
-  
-  
-  
-  # TODO: Consider computing CIs for semipartial r for MDIB score. However, in
-  # simple linear regression, CIs from "r2beta()" (even when "method = 'lm'") differ 
-  # from those obtained from "cor.test()", which may use a different method to 
-  # compute CIs (even though point estimates are the same). Emailed Byron Jaeger 
-  # (developer of "r2glmm" package) about this discrepancy on 11/12/23. Also, in
-  # multiple linear regression, point estimates from "r2beta()" (even when "method
-  # = 'lm'") differ from those computed manually (not yet sure why).
-  
-  compute_sp_r(lm_step2_mc)
-  
-  
-  
-  
+  mdib_scale_sp_r_lm_step2 <- sign(coef(lm_step2_mc)[3]) *
+    sqrt(max(0, mdib_scale_sp_rsq_lm_step2))
   
   # Collect results in list
   
@@ -247,6 +206,7 @@ create_hmr_tbl <- function(res, outcome) {
   df_step2$sp_r[grepl("mdib", df_step2$Effect)] <- res$mdib_scale_sp_r_lm_step2
   
   df <- rbind(df_step1, df_step2)
+  df$n <- nobs(res$lm_step2_mc)
   
   # Rename columns
   
@@ -286,7 +246,7 @@ create_hmr_tbl <- function(res, outcome) {
   
   # Rearrange columns
   
-  df <- df[, c("Outcome", "Model", "Effect", "b (SE)", "t", "p", "95% CI", "r", "sp_r", "sig")]
+  df <- df[, c("Outcome", "Model", "Effect", "b (SE)", "t", "p", "95% CI", "r", "sp_r", "sig", "n")]
   
   return(df)
 }
@@ -295,31 +255,42 @@ create_hmr_tbl <- function(res, outcome) {
 # Import data ----
 # ---------------------------------------------------------------------------- #
 
-load("~/data/further_clean/mdib_hd_dat2.RData")
+load("./data/further_clean/mdib_pd_dat.RData")
+stopifnot(exists("mdib_pd_dat"))
 
 # ---------------------------------------------------------------------------- #
 # Create time point variable, restrict columns, convert to wide format ----
 # ---------------------------------------------------------------------------- #
 
-# Create time point variable
+# Retain baseline and follow-up rows and create the time point variable.
 
-mdib_hd_dat2$wave <- NA
-mdib_hd_dat2$wave[mdib_hd_dat2$redcap_event_name == "baseline_arm_1"] <- "baseline"
-mdib_hd_dat2$wave[mdib_hd_dat2$redcap_event_name == "followup_arm_1"] <- "followup"
+mdib_pd_dat <- mdib_pd_dat[
+  mdib_pd_dat$redcap_event_name %in% c("baseline_arm_1", "followup_arm_1"),
+  , drop = FALSE
+]
+
+stopifnot(!anyNA(mdib_pd_dat$record_id))
+stopifnot(!anyDuplicated(mdib_pd_dat[, c("record_id", "redcap_event_name")]))
+stopifnot(length(unique(mdib_pd_dat$record_id[mdib_pd_dat$redcap_event_name == "baseline_arm_1"])) == 82)
+
+mdib_pd_dat$wave <- NA
+mdib_pd_dat$wave[mdib_pd_dat$redcap_event_name == "baseline_arm_1"] <- "baseline"
+mdib_pd_dat$wave[mdib_pd_dat$redcap_event_name == "followup_arm_1"] <- "followup"
 
 # Restrict to columns of interest
 
-anlys_cols <- c("mdib_neg_9_int_m", "mdib_neg_9_ext_m", "bbsiq_neg_int_m", "bbsiq_neg_ext_m", 
+anlys_cols <- c("mdib_neg_10_int_m", "mdib_neg_10_ext_m", "bbsiq_neg_int_m", "bbsiq_neg_ext_m", 
                 "asi_m", "asi_red_phy_m", "asi_red_cog_m", "asi_red_soc_m", 
                 "bfne2_8_m", "neuroqol_anx_m", "sads_m", "sads_red_m", "auditc_m")
 
 target_cols <- c("record_id", "wave", anlys_cols)
 
-mdib_hd_dat2_short <- mdib_hd_dat2[, target_cols]
+stopifnot(all(target_cols %in% names(mdib_pd_dat)))
+mdib_pd_dat_short <- mdib_pd_dat[, target_cols, drop = FALSE]
 
 # Convert to wide format
 
-mdib_hd_dat2_short_wide <- reshape(mdib_hd_dat2_short, direction = "wide",
+mdib_pd_dat_short_wide <- reshape(mdib_pd_dat_short, direction = "wide",
                                    idvar = "record_id", timevar = "wave",
                                    v.names = anlys_cols)
 
@@ -330,11 +301,19 @@ rm_cols <- c("sads_red_m.baseline",
              "asi_red_phy_m.followup", "asi_red_cog_m.followup", "asi_red_soc_m.followup", 
              "bfne2_8_m.followup", "sads_m.followup", "auditc_m.followup")
 
-mdib_hd_dat2_short_wide <- mdib_hd_dat2_short_wide[, !(names(mdib_hd_dat2_short_wide) %in% rm_cols)]
+mdib_pd_dat_short_wide <- mdib_pd_dat_short_wide[, !(names(mdib_pd_dat_short_wide) %in% rm_cols)]
+
+stopifnot(nrow(mdib_pd_dat_short_wide) == 82)
+stopifnot(!anyDuplicated(mdib_pd_dat_short_wide$record_id))
+stopifnot(all(c("mdib_neg_10_int_m.baseline", "mdib_neg_10_ext_m.baseline",
+                "mdib_neg_10_int_m.followup", "mdib_neg_10_ext_m.followup") %in%
+              names(mdib_pd_dat_short_wide)))
+stopifnot(!anyNA(mdib_pd_dat_short_wide[, c("mdib_neg_10_int_m.baseline",
+                                           "mdib_neg_10_ext_m.baseline")]))
 
 # Export data
 
-save(mdib_hd_dat2_short_wide, file = "~/data/further_clean/mdib_hd_dat2_short_wide.RData")
+save(mdib_pd_dat_short_wide, file = "./data/further_clean/mdib_pd_dat_short_wide.RData")
 
 # ---------------------------------------------------------------------------- #
 # Analyze test-retest reliability ----
@@ -345,36 +324,51 @@ save(mdib_hd_dat2_short_wide, file = "~/data/further_clean/mdib_hd_dat2_short_wi
 
 metric <- "test_retest"
 
-x_var  <- "mdib_neg_9_int_m.baseline"
-y_vars <- "mdib_neg_9_int_m.followup"
+x_var  <- "mdib_neg_10_int_m.baseline"
+y_vars <- "mdib_neg_10_int_m.followup"
 
-mdib_neg_9_int_m_retest <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+mdib_neg_10_int_m_retest <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
-x_var  <- "mdib_neg_9_ext_m.baseline"
-y_vars <- "mdib_neg_9_ext_m.followup"
+x_var  <- "mdib_neg_10_ext_m.baseline"
+y_vars <- "mdib_neg_10_ext_m.followup"
 
-mdib_neg_9_ext_m_retest <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+mdib_neg_10_ext_m_retest <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
 x_var  <- "bbsiq_neg_int_m.baseline"
 y_vars <- "bbsiq_neg_int_m.followup"
 
-bbsiq_neg_int_m_retest <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+bbsiq_neg_int_m_retest <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
 x_var  <- "bbsiq_neg_ext_m.baseline"
 y_vars <- "bbsiq_neg_ext_m.followup"
 
-bbsiq_neg_ext_m_retest <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+bbsiq_neg_ext_m_retest <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
 # Compare dependent, non-overlapping correlations for MDIB versus BBSIQ scales.
-# In neither comparison do the correlations significantly differ.
+# Use the same participants for both correlations within each comparison.
 
-cocor(~mdib_neg_9_int_m.baseline + mdib_neg_9_int_m.followup | 
-        bbsiq_neg_int_m.baseline + bbsiq_neg_int_m.followup, 
-      mdib_hd_dat2_short_wide, test = "zou2007")
+int_vars <- c("mdib_neg_10_int_m.baseline", "mdib_neg_10_int_m.followup",
+              "bbsiq_neg_int_m.baseline", "bbsiq_neg_int_m.followup")
+ext_vars <- c("mdib_neg_10_ext_m.baseline", "mdib_neg_10_ext_m.followup",
+              "bbsiq_neg_ext_m.baseline", "bbsiq_neg_ext_m.followup")
 
-cocor(~mdib_neg_9_ext_m.baseline + mdib_neg_9_ext_m.followup | 
-        bbsiq_neg_ext_m.baseline + bbsiq_neg_ext_m.followup, 
-      mdib_hd_dat2_short_wide, test = "zou2007")
+cocor_int_dat <- mdib_pd_dat_short_wide[
+  complete.cases(mdib_pd_dat_short_wide[, int_vars, drop = FALSE]), int_vars, drop = FALSE
+]
+cocor_ext_dat <- mdib_pd_dat_short_wide[
+  complete.cases(mdib_pd_dat_short_wide[, ext_vars, drop = FALSE]), ext_vars, drop = FALSE
+]
+
+cocor_int <- cocor(~mdib_neg_10_int_m.baseline + mdib_neg_10_int_m.followup |
+                    bbsiq_neg_int_m.baseline + bbsiq_neg_int_m.followup,
+                  data = cocor_int_dat, test = "zou2007")
+
+cocor_ext <- cocor(~mdib_neg_10_ext_m.baseline + mdib_neg_10_ext_m.followup |
+                    bbsiq_neg_ext_m.baseline + bbsiq_neg_ext_m.followup,
+                  data = cocor_ext_dat, test = "zou2007")
+
+tbl_test_retest <- rbind(mdib_neg_10_int_m_retest, mdib_neg_10_ext_m_retest,
+                         bbsiq_neg_int_m_retest, bbsiq_neg_ext_m_retest)
 
 # ---------------------------------------------------------------------------- #
 # Analyze convergent validity ----
@@ -384,18 +378,18 @@ cocor(~mdib_neg_9_ext_m.baseline + mdib_neg_9_ext_m.followup |
 
 metric <- "convergent"
 
-x_var  <- "mdib_neg_9_int_m.baseline"
+x_var  <- "mdib_neg_10_int_m.baseline"
 y_vars <- c("bbsiq_neg_int_m.baseline",
             "asi_m.baseline", "asi_red_phy_m.baseline", "asi_red_cog_m.baseline")
 
-mdib_neg_9_int_m_conv <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+mdib_neg_10_int_m_conv <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
-x_var  <- "mdib_neg_9_ext_m.baseline"
+x_var  <- "mdib_neg_10_ext_m.baseline"
 y_vars <- c("bbsiq_neg_ext_m.baseline", 
             "asi_m.baseline", "asi_red_soc_m.baseline",
             "bfne2_8_m.baseline")
 
-mdib_neg_9_ext_m_conv <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+mdib_neg_10_ext_m_conv <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
 # ---------------------------------------------------------------------------- #
 # Analyze discriminant validity ----
@@ -406,13 +400,13 @@ mdib_neg_9_ext_m_conv <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_
 metric <- "discriminant"
 y_vars <- "auditc_m.baseline"
 
-x_var  <- "mdib_neg_9_int_m.baseline"
+x_var  <- "mdib_neg_10_int_m.baseline"
 
-mdib_neg_9_int_m_disc <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+mdib_neg_10_int_m_disc <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
-x_var  <- "mdib_neg_9_ext_m.baseline"
+x_var  <- "mdib_neg_10_ext_m.baseline"
 
-mdib_neg_9_ext_m_disc <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+mdib_neg_10_ext_m_disc <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
 # ---------------------------------------------------------------------------- #
 # Analyze concurrent validity ----
@@ -422,15 +416,15 @@ mdib_neg_9_ext_m_disc <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_
 
 metric <- "concurrent"
 
-x_var  <- "mdib_neg_9_int_m.baseline"
+x_var  <- "mdib_neg_10_int_m.baseline"
 y_vars <- "neuroqol_anx_m.baseline"
 
-mdib_neg_9_int_m_conc <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+mdib_neg_10_int_m_conc <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
-x_var  <- "mdib_neg_9_ext_m.baseline"
+x_var  <- "mdib_neg_10_ext_m.baseline"
 y_vars <- c("neuroqol_anx_m.baseline", "sads_m.baseline")
 
-mdib_neg_9_ext_m_conc <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+mdib_neg_10_ext_m_conc <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
 # ---------------------------------------------------------------------------- #
 # Analyze predictive validity ----
@@ -441,59 +435,54 @@ mdib_neg_9_ext_m_conc <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_
 
 metric <- "predictive"
 
-x_var  <- "mdib_neg_9_int_m.baseline"
+x_var  <- "mdib_neg_10_int_m.baseline"
 y_vars <- "neuroqol_anx_m.followup"
 
-mdib_neg_9_int_m_pred <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+mdib_neg_10_int_m_pred <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
-x_var  <- "mdib_neg_9_ext_m.baseline"
+x_var  <- "mdib_neg_10_ext_m.baseline"
 y_vars <- c("neuroqol_anx_m.followup", "sads_red_m.followup")
 
-mdib_neg_9_ext_m_pred <- cor_test_one_to_many(mdib_hd_dat2_short_wide, x_var, y_vars, metric)
+mdib_neg_10_ext_m_pred <- cor_test_one_to_many(mdib_pd_dat_short_wide, x_var, y_vars, metric)
 
 # ---------------------------------------------------------------------------- #
 # Create table for convergent, discriminant, concurrent, and predictive validity ----
 # ---------------------------------------------------------------------------- #
 
-tbl_external_validity <- rbind(mdib_neg_9_int_m_conv, mdib_neg_9_ext_m_conv, 
-                               mdib_neg_9_int_m_disc, mdib_neg_9_ext_m_disc, 
-                               mdib_neg_9_int_m_conc, mdib_neg_9_ext_m_conc, 
-                               mdib_neg_9_int_m_pred, mdib_neg_9_ext_m_pred)
+tbl_external_validity <- rbind(mdib_neg_10_int_m_conv, mdib_neg_10_ext_m_conv, 
+                               mdib_neg_10_int_m_disc, mdib_neg_10_ext_m_disc, 
+                               mdib_neg_10_int_m_conc, mdib_neg_10_ext_m_conc, 
+                               mdib_neg_10_int_m_pred, mdib_neg_10_ext_m_pred)
 
 # ---------------------------------------------------------------------------- #
 # Analyze incremental concurrent validity ----
 # ---------------------------------------------------------------------------- #
 
-# Given no missingness in predictors, each analysis is restricted to participants with
-# outcome (i.e., same sample size as concurrent validity analyses above)
-
-predictors <- c("bbsiq_neg_int_m.baseline", "bbsiq_neg_ext_m.baseline",
-                "mdib_neg_9_int_m.baseline", "mdib_neg_9_ext_m.baseline")
-
-sum(is.na(mdib_hd_dat2_short_wide[predictors])) == 0
+# Use complete cases for the outcome and both predictors in each regression.
+# All nested models for that regression use the same participants.
 
 # Run function to analyze incremental concurrent validity
 
-res_conc_neuroqol_mdib_neg_9_int <- run_hmr(mdib_hd_dat2_short_wide,
+res_conc_neuroqol_mdib_neg_10_int <- run_hmr(mdib_pd_dat_short_wide,
                                             "neuroqol_anx_m.baseline",
-                                            "bbsiq_neg_int_m.baseline", "mdib_neg_9_int_m.baseline")
+                                            "bbsiq_neg_int_m.baseline", "mdib_neg_10_int_m.baseline")
 
-res_conc_neuroqol_mdib_neg_9_ext <- run_hmr(mdib_hd_dat2_short_wide,
+res_conc_neuroqol_mdib_neg_10_ext <- run_hmr(mdib_pd_dat_short_wide,
                                             "neuroqol_anx_m.baseline",
-                                            "bbsiq_neg_ext_m.baseline", "mdib_neg_9_ext_m.baseline")
-res_conc_sads_mdib_neg_9_ext     <- run_hmr(mdib_hd_dat2_short_wide,
+                                            "bbsiq_neg_ext_m.baseline", "mdib_neg_10_ext_m.baseline")
+res_conc_sads_mdib_neg_10_ext     <- run_hmr(mdib_pd_dat_short_wide,
                                             "sads_m.baseline",
-                                            "bbsiq_neg_ext_m.baseline", "mdib_neg_9_ext_m.baseline")
+                                            "bbsiq_neg_ext_m.baseline", "mdib_neg_10_ext_m.baseline")
 
 # Create tables
 
-tbl_conc_neuroqol_mdib_neg_9_int <- create_hmr_tbl(res_conc_neuroqol_mdib_neg_9_int, "neuroqol_anx_m.baseline")
+tbl_conc_neuroqol_mdib_neg_10_int <- create_hmr_tbl(res_conc_neuroqol_mdib_neg_10_int, "neuroqol_anx_m.baseline")
 
-tbl_conc_neuroqol_mdib_neg_9_ext <- create_hmr_tbl(res_conc_neuroqol_mdib_neg_9_ext, "neuroqol_anx_m.baseline")
-tbl_conc_sads_mdib_neg_9_ext     <- create_hmr_tbl(res_conc_sads_mdib_neg_9_ext,     "sads_m.baseline")
+tbl_conc_neuroqol_mdib_neg_10_ext <- create_hmr_tbl(res_conc_neuroqol_mdib_neg_10_ext, "neuroqol_anx_m.baseline")
+tbl_conc_sads_mdib_neg_10_ext     <- create_hmr_tbl(res_conc_sads_mdib_neg_10_ext,     "sads_m.baseline")
 
-tbl_conc <- rbind(tbl_conc_neuroqol_mdib_neg_9_int, 
-                  tbl_conc_neuroqol_mdib_neg_9_ext, tbl_conc_sads_mdib_neg_9_ext)
+tbl_conc <- rbind(tbl_conc_neuroqol_mdib_neg_10_int, 
+                  tbl_conc_neuroqol_mdib_neg_10_ext, tbl_conc_sads_mdib_neg_10_ext)
 
 tbl_conc$metric <- "incremental concurrent"
 tbl_conc <- tbl_conc[, c("metric", names(tbl_conc)[!(names(tbl_conc) %in% "metric")])]
@@ -502,31 +491,31 @@ tbl_conc <- tbl_conc[, c("metric", names(tbl_conc)[!(names(tbl_conc) %in% "metri
 # Analyze incremental predictive validity ----
 # ---------------------------------------------------------------------------- #
 
-# Given no missingness in predictors (see above), each analysis is restricted to 
-# participants with outcome (same sample size as predictive validity analyses above)
+# Use complete cases for the follow-up outcome and both baseline predictors.
+# All nested models for that regression use the same participants.
 
 # Run function to analyze incremental predictive validity
 
-res_pred_neuroqol_mdib_neg_9_int <- run_hmr(mdib_hd_dat2_short_wide,
+res_pred_neuroqol_mdib_neg_10_int <- run_hmr(mdib_pd_dat_short_wide,
                                             "neuroqol_anx_m.followup",
-                                            "bbsiq_neg_int_m.baseline", "mdib_neg_9_int_m.baseline")
+                                            "bbsiq_neg_int_m.baseline", "mdib_neg_10_int_m.baseline")
 
-res_pred_neuroqol_mdib_neg_9_ext <- run_hmr(mdib_hd_dat2_short_wide,
+res_pred_neuroqol_mdib_neg_10_ext <- run_hmr(mdib_pd_dat_short_wide,
                                             "neuroqol_anx_m.followup",
-                                            "bbsiq_neg_ext_m.baseline", "mdib_neg_9_ext_m.baseline")
-res_pred_sads_mdib_neg_9_ext     <- run_hmr(mdib_hd_dat2_short_wide,
+                                            "bbsiq_neg_ext_m.baseline", "mdib_neg_10_ext_m.baseline")
+res_pred_sads_mdib_neg_10_ext     <- run_hmr(mdib_pd_dat_short_wide,
                                             "sads_red_m.followup",
-                                            "bbsiq_neg_ext_m.baseline", "mdib_neg_9_ext_m.baseline")
+                                            "bbsiq_neg_ext_m.baseline", "mdib_neg_10_ext_m.baseline")
 
 # Create tables
 
-tbl_pred_neuroqol_mdib_neg_9_int <- create_hmr_tbl(res_pred_neuroqol_mdib_neg_9_int, "neuroqol_anx_m.followup")
+tbl_pred_neuroqol_mdib_neg_10_int <- create_hmr_tbl(res_pred_neuroqol_mdib_neg_10_int, "neuroqol_anx_m.followup")
 
-tbl_pred_neuroqol_mdib_neg_9_ext <- create_hmr_tbl(res_pred_neuroqol_mdib_neg_9_ext, "neuroqol_anx_m.followup")
-tbl_pred_sads_mdib_neg_9_ext     <- create_hmr_tbl(res_pred_sads_mdib_neg_9_ext,     "sads_red_m.followup")
+tbl_pred_neuroqol_mdib_neg_10_ext <- create_hmr_tbl(res_pred_neuroqol_mdib_neg_10_ext, "neuroqol_anx_m.followup")
+tbl_pred_sads_mdib_neg_10_ext     <- create_hmr_tbl(res_pred_sads_mdib_neg_10_ext,     "sads_red_m.followup")
 
-tbl_pred <- rbind(tbl_pred_neuroqol_mdib_neg_9_int, 
-                  tbl_pred_neuroqol_mdib_neg_9_ext, tbl_pred_sads_mdib_neg_9_ext)
+tbl_pred <- rbind(tbl_pred_neuroqol_mdib_neg_10_int, 
+                  tbl_pred_neuroqol_mdib_neg_10_ext, tbl_pred_sads_mdib_neg_10_ext)
 
 tbl_pred$metric <- "incremental predictive"
 tbl_pred <- tbl_pred[, c("metric", names(tbl_pred)[!(names(tbl_pred) %in% "metric")])]
@@ -536,6 +525,26 @@ tbl_pred <- tbl_pred[, c("metric", names(tbl_pred)[!(names(tbl_pred) %in% "metri
 # ---------------------------------------------------------------------------- #
 
 tbl_incremental_validity <- rbind(tbl_conc, tbl_pred)
+
+# Export numerical results in addition to the formatted tables.
+
+external_validity_path <- "./results/external_validity/"
+dir.create(external_validity_path, recursive = TRUE, showWarnings = FALSE)
+
+write.csv(tbl_test_retest,
+          file.path(external_validity_path, "test_retest.csv"), row.names = FALSE)
+write.csv(tbl_external_validity,
+          file.path(external_validity_path, "external_validity.csv"), row.names = FALSE)
+write.csv(tbl_incremental_validity,
+          file.path(external_validity_path, "incremental_validity.csv"), row.names = FALSE)
+
+capture.output(
+  cat("Internal bias comparison (complete-case n =", nrow(cocor_int_dat), ")\n"),
+  print(cocor_int),
+  cat("\nExternal bias comparison (complete-case n =", nrow(cocor_ext_dat), ")\n"),
+  print(cocor_ext),
+  file = file.path(external_validity_path, "test_retest_comparisons.txt")
+)
 
 # ---------------------------------------------------------------------------- #
 # Set "flextable" defaults and section and text properties ----
@@ -597,8 +606,8 @@ format_tbl_external_validity <- function(tbl_external_validity, gen_note, title)
     compose(j = "n",  part = "header", value = as_paragraph(as_i("n"))) |>
     
     labelizor(part = "body",
-              labels = c("mdib_neg_9_int_m.baseline" = "Negative Internal Bias",
-                         "mdib_neg_9_ext_m.baseline" = "Negative External Bias",
+              labels = c("mdib_neg_10_int_m.baseline" = "Negative Internal Bias",
+                         "mdib_neg_10_ext_m.baseline" = "Negative External Bias",
                          "bbsiq_neg_int_m.baseline"  = "Negative Internal Bias (BBSIQ)",
                          "bbsiq_neg_ext_m.baseline"  = "Negative External Bias (BBSIQ)",
                          "asi_m.baseline"            = "Overall Anxiety Sensitivity (ASI)",
@@ -620,7 +629,7 @@ format_tbl_external_validity <- function(tbl_external_validity, gen_note, title)
 
 # Define general note
 
-gen_note <- as_paragraph_md("*Note.* MDIB measures (3 negative ratings for internal threats; 6 negative ratings for external threats) and convergent, discriminant, and concurrent validity measures were assessed at baseline; predictive validity measures were assessed at 2-week follow-up. MDIB = Movement Disorders Interpretation Bias Scale; BBSIQ = Brief Body Sensations Interpretation Questionnaire; ASI = Anxiety Sensitivity Index; BFNE-II = Brief Fear of Negative Evaluation-II Scale; AUDIT-C = Alcohol Use Disorders Identification Test-Consumption Items; Neuro-QoL Anxiety = Neuro-QoL Short Form for Anxiety; SADS = Social Avoidance and Distress Scale.")
+gen_note <- as_paragraph_md("*Note.* MDIB measures (4 negative ratings for internal threats; 6 negative ratings for external threats) and convergent, discriminant, and concurrent validity measures were assessed at baseline; predictive validity measures were assessed at 2-week follow-up. MDIB = Movement Disorders Interpretation Bias Scale; BBSIQ = Brief Body Sensations Interpretation Questionnaire; ASI = Anxiety Sensitivity Index; BFNE-II = Brief Fear of Negative Evaluation-II Scale; AUDIT-C = Alcohol Use Disorders Identification Test-Consumption Items; Neuro-QoL Anxiety = Neuro-QoL Short Form for Anxiety; SADS = Social Avoidance and Distress Scale.")
 
 # Run function
 
@@ -668,9 +677,7 @@ format_tbl_incremental_validity <- function(tbl_incremental_validity, gen_note, 
     hline(j = 1, i = ~ !is.na(metric), part = "body") |>
     bold(j = 1,  i = ~ !is.na(metric), part = "body") |>
     
-    set_header_labels(x_var = "MDIB Measure",
-                      y_var = "Validity Measure",
-                      ci    = "95% CI") |>
+    bold(i = ~ !is.na(Effect) & grepl("^mdib_neg_10_", Effect), part = "body") |>
     compose(j = "b (SE)", part = "header", 
             value = as_paragraph(as_i("b"), " (", as_i("SE"), ")")) |>
     compose(j = "t",    part = "header", value = as_paragraph(as_i("t"))) |>
@@ -679,8 +686,8 @@ format_tbl_incremental_validity <- function(tbl_incremental_validity, gen_note, 
     compose(j = "sp_r", part = "header", value = as_paragraph(as_i("r"), as_sub("sp"))) |>
     
     labelizor(part = "body",
-              labels = c("mdib_neg_9_int_m.baselinec" = "Neg. Int. Bias (MDIB)",
-                         "mdib_neg_9_ext_m.baselinec" = "Neg. Ext. Bias (MDIB)",
+              labels = c("mdib_neg_10_int_m.baselinec" = "Neg. Int. Bias (MDIB)",
+                         "mdib_neg_10_ext_m.baselinec" = "Neg. Ext. Bias (MDIB)",
                          "bbsiq_neg_int_m.baselinec"  = "Neg. Int. Bias (BBSIQ)",
                          "bbsiq_neg_ext_m.baselinec"  = "Neg. Ext. Bias (BBSIQ)",
                          "neuroqol_anx_m.baseline"   = "Anxiety Symptoms (Neuro-QoL Anxiety)",
@@ -697,7 +704,7 @@ format_tbl_incremental_validity <- function(tbl_incremental_validity, gen_note, 
 
 # Define general note
 
-gen_note <- as_paragraph_md("*Note.* Key rows testing the incremental validity of the MDIB are in boldface. MDIB measures (3 negative ratings for internal threats; 6 negative ratings for external threats), BBSIQ measures, and concurrent validity outcomes were assessed at baseline; predictive validity outcomes were assessed at 2-week follow-up. MDIB = Movement Disorders Interpretation Bias Scale; BBSIQ = Brief Body Sensations Interpretation Questionnaire; Neuro-QoL Anxiety = Neuro-QoL Short Form for Anxiety; SADS = Social Avoidance and Distress Scale.")
+gen_note <- as_paragraph_md("*Note.* Key rows testing the incremental validity of the MDIB are in boldface. MDIB measures (4 negative ratings for internal threats; 6 negative ratings for external threats), BBSIQ measures, and concurrent validity outcomes were assessed at baseline; predictive validity outcomes were assessed at 2-week follow-up. MDIB = Movement Disorders Interpretation Bias Scale; BBSIQ = Brief Body Sensations Interpretation Questionnaire; Neuro-QoL Anxiety = Neuro-QoL Short Form for Anxiety; SADS = Social Avoidance and Distress Scale.")
 
 # Run function
 
@@ -709,8 +716,7 @@ tbl_incremental_validity_ft <-
 # Write external validity tables to MS Word ----
 # ---------------------------------------------------------------------------- #
 
-# Write external validity tables (note: "flextable" seems to have a bug in which 
-# blank page is at end of doc)
+# Write external validity tables to a Word document.
 
 external_validity_tbls <- list(tbl_external_validity_ft, tbl_incremental_validity_ft)
 
@@ -736,6 +742,6 @@ for (i in 1:length(external_validity_tbls)) {
 
 external_validity_tbl_path <- "./results/external_validity/tables/"
 
-dir.create(external_validity_tbl_path, recursive = TRUE)
+dir.create(external_validity_tbl_path, recursive = TRUE, showWarnings = FALSE)
 
 print(doc, target = paste0(external_validity_tbl_path, "external_validity_tbls.docx"))
