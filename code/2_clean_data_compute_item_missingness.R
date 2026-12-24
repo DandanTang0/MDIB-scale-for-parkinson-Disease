@@ -325,17 +325,17 @@ stopifnot(identical(
 stopifnot(length(mdib_neg_int_items) == 5)
 stopifnot(length(mdib_neg_ext_items) == 7)
 
-# Define reduced MDIB negative-bias item sets retained in the current PD EFA
-# solution. These item sets should be updated only if the team revises the final
-# retained item set after reviewing the alternative item-exclusion sequences.
+# Define the retained MDIB negative-bias item sets for the final 10-item PD
+# solution. Exclude 1b and 2a and retain 6b.
 
-mdib_neg_9_int_items <- c(
+mdib_neg_10_int_items <- c(
   "mdib_neg_int_cleaning_4c",
+  "mdib_neg_int_email_6b",
   "mdib_neg_int_medication_8b",
   "mdib_neg_int_cough_12b"
 )
 
-mdib_neg_9_ext_items <- c(
+mdib_neg_10_ext_items <- c(
   "mdib_neg_ext_reminder_3c",
   "mdib_neg_ext_neighbor_5a",
   "mdib_neg_ext_exercise_7a",
@@ -344,8 +344,12 @@ mdib_neg_9_ext_items <- c(
   "mdib_neg_ext_stumble_11c"
 )
 
-stopifnot(length(mdib_neg_9_int_items) == 3)
-stopifnot(length(mdib_neg_9_ext_items) == 6)
+stopifnot(length(mdib_neg_10_int_items) == 4)
+stopifnot(length(mdib_neg_10_ext_items) == 6)
+stopifnot(setequal(mdib_neg_10_int_items,
+                   setdiff(mdib_neg_int_items, "mdib_neg_int_remember_1b")))
+stopifnot(setequal(mdib_neg_10_ext_items,
+                   setdiff(mdib_neg_ext_items, "mdib_neg_ext_server_2a")))
 
 # Define theory-based BBSIQ negative-bias item sets by threat domain.
 # - Note: The objects for BBSIQ items are appended with "mdib" because prior analyses
@@ -414,8 +418,8 @@ mdib_dat_items <- list(
   mdib_neg       = mdib_neg_items,
   mdib_neg_int   = mdib_neg_int_items,
   mdib_neg_ext   = mdib_neg_ext_items,
-  mdib_neg_9_int = mdib_neg_9_int_items,
-  mdib_neg_9_ext = mdib_neg_9_ext_items,
+  mdib_neg_10_int = mdib_neg_10_int_items,
+  mdib_neg_10_ext = mdib_neg_10_ext_items,
   mdib_ben       = mdib_ben_items,
   bbsiq_neg      = bbsiq_neg_items_mdib,
   bbsiq_neg_int  = bbsiq_neg_int_items_mdib,
@@ -699,8 +703,8 @@ sink(file = paste0(missing_rates_path, "all_item_missingness.txt"))
 
 cat("Number of Scale Scores Missing Due to 'Prefer Not to Answer' for All Items:", "\n\n")
 
-compute_all_item_missingness(temp_dat, "mdib_neg_9_int_m", mdib_dat_items$mdib_neg_9_int, both)
-compute_all_item_missingness(temp_dat, "mdib_neg_9_ext_m", mdib_dat_items$mdib_neg_9_ext, both)
+compute_all_item_missingness(temp_dat, "mdib_neg_10_int_m", mdib_dat_items$mdib_neg_10_int, both)
+compute_all_item_missingness(temp_dat, "mdib_neg_10_ext_m", mdib_dat_items$mdib_neg_10_ext, both)
 compute_all_item_missingness(temp_dat, "bbsiq_neg_int_m",  mdib_dat_items$bbsiq_neg_int,  both)
 compute_all_item_missingness(temp_dat, "bbsiq_neg_ext_m",  mdib_dat_items$bbsiq_neg_ext,  both)
 compute_all_item_missingness(temp_dat, "asi_m",            mdib_dat_items$asi,            bl)
@@ -758,8 +762,7 @@ stopifnot(all(range(mdib_pd_dat[, mdib_dat_items$bfne2], na.rm = TRUE) == c(0, 4
 # ---------------------------------------------------------------------------- #
 
 # Compute scale scores as the mean of available items. For MDIB negative bias,
-# use the reduced item sets from the current PD EFA solution. These item sets
-# should be updated if the team revises the final retained MDIB items.
+# use the retained item sets from the final 10-item PD solution.
 
 compute_row_mean <- function(dat, items) {
   score <- rowMeans(dat[, items], na.rm = TRUE)
@@ -767,8 +770,8 @@ compute_row_mean <- function(dat, items) {
   score
 }
 
-mdib_pd_dat$mdib_neg_9_int_m <- compute_row_mean(mdib_pd_dat, mdib_dat_items$mdib_neg_9_int)
-mdib_pd_dat$mdib_neg_9_ext_m <- compute_row_mean(mdib_pd_dat, mdib_dat_items$mdib_neg_9_ext)
+mdib_pd_dat$mdib_neg_10_int_m <- compute_row_mean(mdib_pd_dat, mdib_dat_items$mdib_neg_10_int)
+mdib_pd_dat$mdib_neg_10_ext_m <- compute_row_mean(mdib_pd_dat, mdib_dat_items$mdib_neg_10_ext)
 mdib_pd_dat$bbsiq_neg_int_m  <- compute_row_mean(mdib_pd_dat, mdib_dat_items$bbsiq_neg_int)
 mdib_pd_dat$bbsiq_neg_ext_m  <- compute_row_mean(mdib_pd_dat, mdib_dat_items$bbsiq_neg_ext)
 mdib_pd_dat$asi_m            <- compute_row_mean(mdib_pd_dat, mdib_dat_items$asi)
@@ -891,8 +894,8 @@ sink(file = paste0(missing_rates_path, "some_item_missingness.txt"))
 
 cat("Percentages of Scale Scores Computed With At Least One Item Missing:", "\n\n")
 
-compute_some_item_missingness(mdib_pd_dat, "mdib_neg_9_int_m", mdib_dat_items$mdib_neg_9_int, both)
-compute_some_item_missingness(mdib_pd_dat, "mdib_neg_9_ext_m", mdib_dat_items$mdib_neg_9_ext, both)
+compute_some_item_missingness(mdib_pd_dat, "mdib_neg_10_int_m", mdib_dat_items$mdib_neg_10_int, both)
+compute_some_item_missingness(mdib_pd_dat, "mdib_neg_10_ext_m", mdib_dat_items$mdib_neg_10_ext, both)
 compute_some_item_missingness(mdib_pd_dat, "bbsiq_neg_int_m",  mdib_dat_items$bbsiq_neg_int,  both)
 compute_some_item_missingness(mdib_pd_dat, "bbsiq_neg_ext_m",  mdib_dat_items$bbsiq_neg_ext,  both)
 compute_some_item_missingness(mdib_pd_dat, "asi_m",            mdib_dat_items$asi,            bl)
