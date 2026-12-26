@@ -10,6 +10,8 @@
 
 # Before running this script, restart R and set the working directory to the
 # project root. Run Script 4b first to generate the complete baseline item data.
+# For the optional sensitivity analysis, run 5b_check_categorical_omega.R
+# independently in a fresh session after Script 4b.
 
 # ---------------------------------------------------------------------------- #
 # Check correct R version and load packages ----
@@ -142,9 +144,9 @@ items_fml <- paste(mdib_neg_10_items$mdib_neg_10_int_items, collapse = " + ")
 mod_mdib_neg_10_int <- paste0("f1 =~ ", items_fml)
 
 # Compute omega for negative internal items at baseline based on a single-factor
-# model following Flora (2020). Use MLR as specified in the original
-# preregistered approach, and use MLM and WLSMV for comparison.
-# WLSMV treats the items as ordered.
+# model following Flora (2020). WLSMV treats the items as ordered.
+# WLSMV is used for the primary reliability estimate.
+# MLR and MLM are supplementary.
 
 fit_mdib_neg_10_int_mlr   <- cfa(mod_mdib_neg_10_int,
                                 data = mdib_bl_neg_10,
@@ -172,15 +174,19 @@ resid_fit_mdib_neg_10_int_mlr   <- residuals(fit_mdib_neg_10_int_mlr, type = "co
 resid_fit_mdib_neg_10_int_mlm   <- residuals(fit_mdib_neg_10_int_mlm, type = "cor")
 resid_fit_mdib_neg_10_int_wlsmv <- residuals(fit_mdib_neg_10_int_wlsmv, type = "cor")
 
-# Compute model-based reliability using model-implied variances, without
-# assuming tau-equivalence. For WLSMV, estimate reliability on the ordinal scale.
+# Compute model-based reliability with compRelSEM().
 
 omega_fit_mdib_neg_10_int_mlr <-
   compRelSEM(fit_mdib_neg_10_int_mlr,   obs.var = FALSE, tau.eq = FALSE, ord.scale = FALSE)
 omega_fit_mdib_neg_10_int_mlm <-
   compRelSEM(fit_mdib_neg_10_int_mlm,   obs.var = FALSE, tau.eq = FALSE, ord.scale = FALSE)
-omega_fit_mdib_neg_10_int_wlsmv <-
+# Keep the model-implied estimate for the preregistered comparison.
+omega_fit_mdib_neg_10_int_wlsmv_implied <-
   compRelSEM(fit_mdib_neg_10_int_wlsmv, obs.var = FALSE, tau.eq = FALSE, ord.scale = TRUE)
+# Use the observed variance for the primary categorical omega estimate
+# because the model-implied estimate differed from the MBESS estimate.
+omega_fit_mdib_neg_10_int_wlsmv <-
+  compRelSEM(fit_mdib_neg_10_int_wlsmv, obs.var = TRUE, tau.eq = FALSE, ord.scale = TRUE)
 
 # Export results (except CIs)
 
@@ -228,9 +234,9 @@ items_fml <- paste(mdib_neg_10_items$mdib_neg_10_ext_items, collapse = " + ")
 mod_mdib_neg_10_ext <- paste0("f1 =~ ", items_fml)
 
 # Compute omega for negative external items at baseline based on a single-factor
-# model following Flora (2020). Use MLR as specified in the original
-# preregistered approach, and use MLM and WLSMV for comparison.
-# WLSMV treats the items as ordered.
+# model following Flora (2020). WLSMV treats the items as ordered.
+# WLSMV is used for the primary reliability estimate.
+# MLR and MLM are supplementary.
 
 fit_mdib_neg_10_ext_mlr   <- cfa(mod_mdib_neg_10_ext,
                                 data = mdib_bl_neg_10,
@@ -258,15 +264,19 @@ resid_fit_mdib_neg_10_ext_mlr   <- residuals(fit_mdib_neg_10_ext_mlr, type = "co
 resid_fit_mdib_neg_10_ext_mlm   <- residuals(fit_mdib_neg_10_ext_mlm, type = "cor")
 resid_fit_mdib_neg_10_ext_wlsmv <- residuals(fit_mdib_neg_10_ext_wlsmv, type = "cor")
 
-# Compute model-based reliability using model-implied variances, without
-# assuming tau-equivalence. For WLSMV, estimate reliability on the ordinal scale.
+# Compute model-based reliability with compRelSEM().
 
 omega_fit_mdib_neg_10_ext_mlr <-
   compRelSEM(fit_mdib_neg_10_ext_mlr,   obs.var = FALSE, tau.eq = FALSE, ord.scale = FALSE)
 omega_fit_mdib_neg_10_ext_mlm <-
   compRelSEM(fit_mdib_neg_10_ext_mlm,   obs.var = FALSE, tau.eq = FALSE, ord.scale = FALSE)
-omega_fit_mdib_neg_10_ext_wlsmv <-
+# Keep the model-implied estimate for the preregistered comparison.
+omega_fit_mdib_neg_10_ext_wlsmv_implied <-
   compRelSEM(fit_mdib_neg_10_ext_wlsmv, obs.var = FALSE, tau.eq = FALSE, ord.scale = TRUE)
+# Use the observed variance for the primary categorical omega estimate
+# because the model-implied estimate differed from the MBESS estimate.
+omega_fit_mdib_neg_10_ext_wlsmv <-
+  compRelSEM(fit_mdib_neg_10_ext_wlsmv, obs.var = TRUE, tau.eq = FALSE, ord.scale = TRUE)
 
 # Export results (except CIs)
 
@@ -303,4 +313,22 @@ export_omega_ci_res(omega_ci_mdib_bl_neg_10_ext_1000iter,
                     internal_consistency_path, "ext_omega_ci")
 export_omega_ci_res(omega_ci_mdib_bl_neg_10_ext_ord_1000iter,
                     internal_consistency_path, "ext_omega_ci_cat")
+
+# Compare WLSMV denominators with MBESS after all four original bootstrap calls.
+# The observed-variance estimates should agree with MBESS up to rounding.
+primary <- data.frame(
+  domain = c("internal", "external"),
+  model_implied = c(omega_fit_mdib_neg_10_int_wlsmv_implied,
+                    omega_fit_mdib_neg_10_ext_wlsmv_implied),
+  observed = c(omega_fit_mdib_neg_10_int_wlsmv, omega_fit_mdib_neg_10_ext_wlsmv)
+)
+intervals <- list(omega_ci_mdib_bl_neg_10_int_ord_1000iter,
+                  omega_ci_mdib_bl_neg_10_ext_ord_1000iter)
+for (field in c("est", "ci.lower", "ci.upper")) {
+  primary[[field]] <- vapply(intervals, function(x) x[[field]], numeric(1))
+}
+stopifnot(all(abs(primary$observed - primary$est) < 1e-6))
+write.csv(primary, file.path(internal_consistency_path, "categorical_omega_primary.csv"),
+          row.names = FALSE)
+writeLines(capture.output(sessionInfo()), file.path(internal_consistency_path, "primary_session.txt"))
 
